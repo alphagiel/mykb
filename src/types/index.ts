@@ -68,12 +68,32 @@ export interface LLMProvider {
   transcribeImage?(imageBase64: string, mediaType: string): Promise<string>;
 }
 
+export interface ChatSessionSummary {
+  sessionId: string;
+  turns: number;
+  lastAt: Date;
+  firstQuestion: string;
+}
+
+/** Saved chat turns, filed by session id. Always stores/returns FULL turns; trim at read time. */
+export interface ChatSessionStore {
+  /** false when MYWJ_SAVE_CHATS=0 (memory only, nothing on disk). */
+  persistent: boolean;
+  appendTurn(sessionId: string, turn: ConversationTurn): void;
+  /** Oldest first. No limit = all turns; limit = only the last N. */
+  getTurns(sessionId: string, opts?: { limit?: number }): ConversationTurn[];
+  listSessions(limit?: number): ChatSessionSummary[];
+  latestSessionId(): string | null;
+  deleteSession(sessionId: string): void;
+}
+
 export interface DocumentRef {
   id: number;
   filePath: string;
 }
 
 export interface VectorStore {
+  chat: ChatSessionStore;
   addDocument(filePath: string, contentHash: string, meta?: FileMetadata): Promise<number>;
   documentExists(filePath: string, contentHash: string): Promise<boolean>;
   addChunk(documentId: number, content: string, embedding: number[], chunkIndex: number): Promise<void>;

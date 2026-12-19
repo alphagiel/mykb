@@ -3,7 +3,8 @@
 // Dependency-free http.createServer (no Express) serving a single HTML page
 // (page.ts) plus a small JSON API that's a thin wrapper around the same
 // runIngestion/apiChat functions the CLI uses — one pipeline, two front-ends.
-// Per-session chat history is kept in memory (`sessions` map, non-durable).
+// Chat history is saved per session in SQLite (store.chat); with
+// MYWJ_SAVE_CHATS=0 it stays in memory only and is lost on restart.
 // ─────────────────────────────────────────────────────────────────────────
 import * as http from 'http';
 import * as path from 'path';
@@ -15,8 +16,8 @@ import { apiChat } from '../query/engine';
 import { runIngestion } from '../ingestion/engines/ingestionEngine';
 import { ParserRegistry } from '../ingestion/parsers';
 import { listNotes, createNote, deleteNote } from '../notes';
-import { ConversationTurn } from '../types';
 import { PAGE_HTML } from './page';
+import { MAX_SESSION_ID_LENGTH, trySaveTurn, validSessionId } from '../vectorstore/chatSessions';
 
 export interface ServeOptions {
   port: number;
@@ -28,7 +29,6 @@ export interface ServeOptions {
 export async function startServer(opts: ServeOptions): Promise<void> {
   const embedder = createLocalEmbeddingProvider();
   const store = createSQLiteVectorStore(opts.dbPath);
-  const sessions = new Map<string, ConversationTurn[]>();
 
   const server = http.createServer(async (req, res) => {
     try {
@@ -84,8 +84,10 @@ export async function startServer(opts: ServeOptions): Promise<void> {
       if (req.method === 'POST' && url.pathname === '/api/chat') {
         const body = await readJsonBody(req);
         const question = String(body.question ?? '').trim();
-        const sessionId = String(body.sessionId ?? 'default');
+        const sessionId = String(body.sessionId ?? 'default').trim();
         if (!question) { sendJson(res, 400, { error: 'question is required' }); return; }
+        if (!sessionId) { sendJson(res, 400, { error: 'sessionId must not be empty' }); return; }
+        if (!validSessionId(sessionId)) { sendJson(res, 400, { error: `sessionId is too long (max ${MAX_SESSION_ID_LENGTH} characters)` }); return; }
 
         let provider;
         try {
@@ -95,10 +97,13 @@ export async function startServer(opts: ServeOptions): Promise<void> {
           return;
         }
 
-        const history = sessions.get(sessionId) ?? [];
+        const history = store.chat.getTurns(sessionId);
         const result = await apiChat(question, embedder, store, provider.provider, history, opts.topK);
-        sessions.set(sessionId, result.updatedHistory);
+        // Save the new turn from the question + answer (not from updatedHistory).
+        // A failed save must not lose the answer the user already waited for.
+        const saveError = result.answer ? trySaveTurn(store.chat, sessionId, { question, answer: result.answer }) : undefined;
         sendJson(res, 200, {
+          ...(saveError ? { saveError } : {}),
           answer: result.answer ?? 'No relevant information found in the knowledge base.',
           sources: result.sources,
           usage: result.usage,
@@ -110,9 +115,15 @@ export async function startServer(opts: ServeOptions): Promise<void> {
 
       if (req.method === 'POST' && url.pathname === '/api/reset') {
         const body = await readJsonBody(req);
-        const sessionId = String(body.sessionId ?? 'default');
-        sessions.delete(sessionId);
+        const sessionId = String(body.sessionId ?? 'default').trim();
+        store.chat.deleteSession(sessionId);
         sendJson(res, 200, { ok: true });
+        return;
+      }
+
+      if (req.method === 'GET' && url.pathname === '/api/session') {
+        const sessionId = (url.searchParams.get('sessionId') ?? '').trim();
+        sendJson(res, 200, { turns: sessionId ? store.chat.getTurns(sessionId) : [] });
         return;
       }
 

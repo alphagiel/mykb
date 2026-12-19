@@ -26,6 +26,7 @@ import { historyCapWarning, markHistoryFlagSource, resolveHistoryTurns } from '.
 import { resolveProvider, resolveVisionProvider } from '../llm';
 import { ConversationTurn, DocumentRef } from '../types';
 import { listNotes, createNote, deleteNote } from '../notes';
+import { pickChatSession, printRecentTurns, printSessions, newCliSessionId } from './chatSession';
 
 const DEFAULT_DB_DIR = path.join(process.env.HOME ?? process.env.USERPROFILE ?? process.cwd(), '.myworkjournal');
 const DB_PATH = process.env.MYWJ_DB_PATH ?? path.join(DEFAULT_DB_DIR, 'index.db');
@@ -362,7 +363,7 @@ function applyHistoryFlag(flag?: string): void {
   if (warning) console.error(`Warning: ${warning}`);
 }
 
-async function handleChat(topK = 5): Promise<void> {
+async function handleChat(topK = 5, resume: { continue?: boolean; session?: string } = {}): Promise<void> {
   if (!dbExists()) return;
 
   let provider: Awaited<ReturnType<typeof resolveProvider>>;
@@ -376,14 +377,21 @@ async function handleChat(topK = 5): Promise<void> {
   const embedder = createLocalEmbeddingProvider();
   const store = createSQLiteVectorStore(DB_PATH);
 
+  const choice = pickChatSession(store.chat, resume);
+  if (choice.failed) { console.error(choice.notice); return; }
+  let sessionId = choice.sessionId;
+
   console.log(`Provider : ${provider.name}`);
   console.log(`Sources  : ${topK} chunks per turn  (-k <n> to change)`);
-  console.log('Type your question and press Enter. Paste multi-line content and it sends automatically. Type "exit" to quit.\n');
+  console.log('Type your question and press Enter. Paste multi-line content and it sends automatically. Type "exit" to quit, "/new" for a fresh chat.');
+  console.log(store.chat.persistent ? `Chat id  : ${sessionId}  (saved; resume with --continue)\n` : 'Chat saving is off (MYWJ_SAVE_CHATS=0)\n');
+  if (choice.notice) console.log(choice.notice);
+  printRecentTurns(choice.turns);
 
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout, prompt: 'you> ' });
   rl.prompt();
 
-  let history: ConversationTurn[] = [];
+  let history: ConversationTurn[] = choice.turns;
   let totalIn = 0;
   let totalOut = 0;
   let lineBuffer: string[] = [];
@@ -398,6 +406,9 @@ async function handleChat(topK = 5): Promise<void> {
       console.log('mywj  (Esc to cancel)');
       console.log('='.repeat(60));
       const { usage, updatedHistory } = await chatTurn(question, embedder, store, provider.provider, history, topK, controller.signal);
+      if (!controller.signal.aborted && updatedHistory.length > history.length && usage?.answerText) {
+        store.chat.appendTurn(sessionId, { question, answer: usage.answerText });
+      }
       history = updatedHistory;
 
       if (!controller.signal.aborted && usage) {
@@ -422,6 +433,13 @@ async function handleChat(topK = 5): Promise<void> {
       lineBuffer = [];
       if (!question) { rl.prompt(); return; }
       if (question === 'exit' || question === 'quit') { rl.close(); return; }
+      if (question === '/new') {
+        history = [];
+        sessionId = newCliSessionId();
+        console.log(`Started a new chat (${sessionId}).\n`);
+        rl.prompt();
+        return;
+      }
       processing = true;
       await processQuestion(question);
       processing = false;
@@ -674,9 +692,19 @@ program
   .description('Start an interactive chat session with conversation history')
   .option('-k, --top-k <n>', 'Number of source chunks to retrieve per turn', '5')
   .option('--history-turns <n>', 'Past turns sent to the model each turn (default 6; "all" or "off" = no cap; 0 = none; bad value = 6; env MYWJ_HISTORY_TURNS)')
-  .action(async (options: { topK: string; historyTurns?: string }) => {
+  .option('-c, --continue', 'Resume the most recent saved chat')
+  .option('-s, --session <id>', 'Resume a saved chat by id (see `mywj sessions`)')
+  .action(async (options: { topK: string; historyTurns?: string; continue?: boolean; session?: string }) => {
     applyHistoryFlag(options.historyTurns);
-    await handleChat(parseInt(options.topK, 10));
+    await handleChat(parseInt(options.topK, 10), { continue: options.continue, session: options.session });
+  });
+
+program
+  .command('sessions')
+  .description('List saved chats')
+  .action(() => {
+    if (!dbExists()) return;
+    printSessions(createSQLiteVectorStore(DB_PATH).chat);
   });
 
 program

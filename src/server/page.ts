@@ -128,7 +128,7 @@ export const PAGE_HTML = `<!doctype html>
     <form id="chat-form">
       <textarea id="chat-input" rows="1" placeholder="Ask your knowledge base…"></textarea>
       <button class="primary" type="submit" id="chat-send">Ask</button>
-      <button class="ghost" type="button" id="chat-reset">Reset</button>
+      <button class="ghost" type="button" id="chat-reset">New chat</button>
     </form>
   </section>
 
@@ -162,7 +162,16 @@ export const PAGE_HTML = `<!doctype html>
 </main>
 
 <script>
-const sessionId = 'web-' + (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2));
+function newSessionId() {
+  return 'web-' + (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2));
+}
+// Keep the same chat across page reloads (per browser).
+let sessionId = null;
+try { sessionId = localStorage.getItem('mywj-session-id'); } catch {}
+if (!sessionId) {
+  sessionId = newSessionId();
+  try { localStorage.setItem('mywj-session-id', sessionId); } catch {}
+}
 
 async function api(path, opts) {
   const res = await fetch(path, {
@@ -248,9 +257,30 @@ chatInput.addEventListener('keydown', (e) => {
 });
 
 document.getElementById('chat-reset').addEventListener('click', async () => {
-  await api('/api/reset', { method: 'POST', body: JSON.stringify({ sessionId }) });
+  let resetError = null;
+  try {
+    await api('/api/reset', { method: 'POST', body: JSON.stringify({ sessionId }) });
+  } catch (err) {
+    resetError = err.message;
+  }
+  // Always start clean on screen, even if the server could not delete the old chat.
+  sessionId = newSessionId();
+  try { localStorage.setItem('mywj-session-id', sessionId); } catch {}
   chatLog.innerHTML = '';
+  if (resetError) addMessage('assistant', 'Could not delete the old chat on the server (' + esc(resetError) + '). Started a new chat.');
 });
+
+// Show the saved turns of this session (after a reload or server restart).
+async function loadSession() {
+  try {
+    const data = await api('/api/session?sessionId=' + encodeURIComponent(sessionId));
+    for (const t of data.turns) {
+      addMessage('user', esc(t.question));
+      addMessage('assistant', esc(t.answer));
+    }
+  } catch {}
+}
+loadSession();
 
 // ── Notes ────────────────────────────────────────────────────────────────
 async function loadNotes() {

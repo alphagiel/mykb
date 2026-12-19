@@ -51,8 +51,10 @@ mywj ingest-image ./screenshots/jira-ticket.png
 #
 # Ingested: NN-2725 - login redirect bug (2 chunks)
 
-# Interactive chat with conversation history
+# Interactive chat with conversation history (saved, so you can pick it up later)
 mywj chat
+mywj chat --continue      # resume your most recent chat
+mywj sessions             # list saved chats
 ```
 
 > **Tip:** Press `Esc` at any time during answer generation to cancel the stream immediately.
@@ -322,6 +324,21 @@ Finds the most relevant chunks via cosine similarity and streams the answer in r
 
 ---
 
+### Chat (saved)
+
+```bash
+mywj chat                    # starts a new chat
+mywj chat --continue         # picks up your most recent chat (-c)
+mywj chat --session <id>     # picks up a specific chat (-s)
+mywj sessions                # lists saved chats
+```
+
+Chat ids are 1-128 characters (longer ones are rejected). Type `/new` inside a chat to start a fresh one. In the web UI, your chat comes back after a page reload or restart; **New chat** deletes the current one and starts clean.
+
+**Your chats are saved on disk.** Every question and answer is stored in plain text in the same `index.db` as your notes (table `chat_turns`). Anyone who can read or copy that file can read your chats. To turn this off, set `MYWJ_SAVE_CHATS=0`: nothing is saved or loaded, the CLI keeps the chat only while it runs, and the web UI keeps it only in memory until the server stops. Nothing is deleted when you turn it off, so chats you already saved stay in the file.
+
+---
+
 ### Check what's indexed
 
 ```bash
@@ -389,7 +406,8 @@ src/
 ├── embeddings/
 │   └── local.ts               local embeddings via @xenova/transformers (all-MiniLM-L6-v2)
 ├── vectorstore/
-│   └── sqlite.ts              better-sqlite3 + cosine similarity in JS
+│   ├── sqlite.ts              better-sqlite3 + cosine similarity in JS
+│   └── chatSessions.ts        saved chat turns (`chat_turns` table)
 └── query/
     └── engine.ts              top-k retrieval + LLM synthesis (streaming)
 ```
@@ -422,6 +440,9 @@ Schema:
 |-------------|----------------------------------------------------------------|
 | `documents` | `id`, `file_path`, `content_hash`, `ingested_at`              |
 | `chunks`    | `id`, `document_id`, `content`, `embedding`, `chunk_index`    |
+| `chat_turns`| `id`, `session_id`, `question`, `answer`, `created_at`        |
+
+`chat_turns` is added automatically the first time you run any `mywj` command after upgrading (it never touches your existing notes). Not created if `MYWJ_SAVE_CHATS=0`.
 
 Chunks are deleted automatically when their parent document is removed (`ON DELETE CASCADE`).
 
