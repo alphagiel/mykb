@@ -5,6 +5,7 @@
 // ─────────────────────────────────────────────────────────────────────────
 import { randomUUID } from 'crypto';
 import { ChatSessionStore, ConversationTurn } from '../types';
+import { MAX_SESSION_ID_LENGTH, validSessionId } from '../vectorstore/chatSessions';
 
 export interface ChatSessionChoice {
   sessionId: string;
@@ -23,7 +24,13 @@ export function pickChatSession(
   chat: ChatSessionStore,
   opts: { continue?: boolean; session?: string },
 ): ChatSessionChoice {
-  if (opts.session) {
+  if (opts.session !== undefined) {
+    if (!validSessionId(opts.session)) {
+      return { sessionId: opts.session, turns: [], failed: true, notice: `Invalid chat id: must be 1-${MAX_SESSION_ID_LENGTH} characters.` };
+    }
+    if (!chat.persistent) {
+      return { sessionId: opts.session, turns: [], failed: true, notice: 'Chat saving is off (MYWJ_SAVE_CHATS=0), so saved chats are not loaded. Older chats may still be in the file. Unset MYWJ_SAVE_CHATS to resume one.' };
+    }
     const turns = chat.getTurns(opts.session);
     if (turns.length === 0) {
       return { sessionId: opts.session, turns, failed: true, notice: `No saved chat with id "${opts.session}". Run \`mywj sessions\` to see saved chats.` };

@@ -17,6 +17,7 @@ import { runIngestion } from '../ingestion/engines/ingestionEngine';
 import { ParserRegistry } from '../ingestion/parsers';
 import { listNotes, createNote, deleteNote } from '../notes';
 import { PAGE_HTML } from './page';
+import { MAX_SESSION_ID_LENGTH, validSessionId } from '../vectorstore/chatSessions';
 
 export interface ServeOptions {
   port: number;
@@ -83,8 +84,10 @@ export async function startServer(opts: ServeOptions): Promise<void> {
       if (req.method === 'POST' && url.pathname === '/api/chat') {
         const body = await readJsonBody(req);
         const question = String(body.question ?? '').trim();
-        const sessionId = String(body.sessionId ?? 'default');
+        const sessionId = String(body.sessionId ?? 'default').trim();
         if (!question) { sendJson(res, 400, { error: 'question is required' }); return; }
+        if (!sessionId) { sendJson(res, 400, { error: 'sessionId must not be empty' }); return; }
+        if (!validSessionId(sessionId)) { sendJson(res, 400, { error: `sessionId is too long (max ${MAX_SESSION_ID_LENGTH} characters)` }); return; }
 
         let provider;
         try {

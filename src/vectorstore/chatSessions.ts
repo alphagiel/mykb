@@ -10,6 +10,17 @@
 import type Database from 'better-sqlite3';
 import { ChatSessionStore, ChatSessionSummary, ConversationTurn } from '../types';
 
+/** Session ids longer than this are rejected, never trimmed (trimming could merge two chats). */
+export const MAX_SESSION_ID_LENGTH = 128;
+
+export function validSessionId(id: string): boolean {
+  return id.length > 0 && id.length <= MAX_SESSION_ID_LENGTH;
+}
+
+function assertSessionId(id: string): void {
+  if (!validSessionId(id)) throw new Error(`Invalid chat session id (must be 1-${MAX_SESSION_ID_LENGTH} characters)`);
+}
+
 export function chatSavingEnabled(): boolean {
   return process.env.MYWJ_SAVE_CHATS !== '0';
 }
@@ -31,11 +42,13 @@ export function createSQLiteChatSessions(db: Database.Database): ChatSessionStor
     persistent: true,
 
     appendTurn(sessionId, turn) {
+      assertSessionId(sessionId);
       db.prepare('INSERT INTO chat_turns (session_id, question, answer) VALUES (?, ?, ?)')
         .run(sessionId, turn.question, turn.answer);
     },
 
     getTurns(sessionId, opts) {
+      if (!validSessionId(sessionId)) return [];
       const limit = opts?.limit;
       const rows = (limit && limit > 0
         ? db.prepare('SELECT question, answer FROM (SELECT id, question, answer FROM chat_turns WHERE session_id = ? ORDER BY id DESC LIMIT ?) ORDER BY id ASC').all(sessionId, limit)
@@ -64,6 +77,7 @@ export function createSQLiteChatSessions(db: Database.Database): ChatSessionStor
     },
 
     deleteSession(sessionId) {
+      if (!validSessionId(sessionId)) return;
       db.prepare('DELETE FROM chat_turns WHERE session_id = ?').run(sessionId);
     },
   };
@@ -75,9 +89,11 @@ export function createMemoryChatSessions(): ChatSessionStore {
   return {
     persistent: false,
     appendTurn(sessionId, turn) {
+      assertSessionId(sessionId);
       sessions.set(sessionId, [...(sessions.get(sessionId) ?? []), turn]);
     },
     getTurns(sessionId, opts) {
+      if (!validSessionId(sessionId)) return [];
       const turns = sessions.get(sessionId) ?? [];
       return opts?.limit && opts.limit > 0 ? turns.slice(-opts.limit) : [...turns];
     },

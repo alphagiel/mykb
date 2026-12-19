@@ -257,10 +257,17 @@ chatInput.addEventListener('keydown', (e) => {
 });
 
 document.getElementById('chat-reset').addEventListener('click', async () => {
-  await api('/api/reset', { method: 'POST', body: JSON.stringify({ sessionId }) });
+  let resetError = null;
+  try {
+    await api('/api/reset', { method: 'POST', body: JSON.stringify({ sessionId }) });
+  } catch (err) {
+    resetError = err.message;
+  }
+  // Always start clean on screen, even if the server could not delete the old chat.
   sessionId = newSessionId();
   try { localStorage.setItem('mywj-session-id', sessionId); } catch {}
   chatLog.innerHTML = '';
+  if (resetError) addMessage('assistant', 'Could not delete the old chat on the server (' + esc(resetError) + '). Started a new chat.');
 });
 
 // Show the saved turns of this session (after a reload or server restart).
