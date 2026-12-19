@@ -4,3 +4,5 @@ dist/
 .myworkjournal/
 .env
 nice-to-haves.md
+eval/questions.json
+.tmp/
