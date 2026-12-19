@@ -10,8 +10,18 @@ const SYSTEM = `You are a helpful assistant answering questions from a private k
 Use only the provided context. If the answer is not there, say so clearly. Be concise.
 Each context chunk is prefixed with a number like [1], [2], etc. Cite the relevant source numbers inline in your answer using that notation.`;
 
+// Ollama's own default window is often 4096 tokens and it cuts the prompt
+// silently when it's too long. We ask for a bigger one. Override with OLLAMA_NUM_CTX.
+const DEFAULT_NUM_CTX = 8192;
+
+function resolveNumCtx(): number {
+  const n = Number.parseInt(process.env.OLLAMA_NUM_CTX ?? '', 10);
+  return Number.isFinite(n) && n > 0 ? n : DEFAULT_NUM_CTX;
+}
+
 export function createOllamaProvider(model: string): LLMProvider {
   const baseUrl = process.env.OLLAMA_URL ?? 'http://localhost:11434';
+  const numCtx = resolveNumCtx();
 
   return {
     async answer(question: string, context: string, history: ConversationTurn[] = [], signal?: AbortSignal): Promise<UsageStats | null> {
@@ -19,7 +29,7 @@ export function createOllamaProvider(model: string): LLMProvider {
         ? '\n\nPrevious conversation:\n' + history.map(t => `Q: ${t.question}\nA: ${t.answer}`).join('\n\n')
         : '';
       const prompt = `${SYSTEM}${historyBlock}\n\nContext:\n${context}\n\nQuestion: ${question}`;
-      const body = JSON.stringify({ model, prompt, stream: true });
+      const body = JSON.stringify({ model, prompt, stream: true, options: { num_ctx: numCtx } });
 
       return new Promise((resolve, reject) => {
         const parsed = new URL(`${baseUrl}/api/generate`);
@@ -64,6 +74,10 @@ export function createOllamaProvider(model: string): LLMProvider {
                   if (data.done) {
                     inputTokens = data.prompt_eval_count ?? 0;
                     outputTokens = data.eval_count ?? 0;
+                    // Prompt filled the window: Ollama likely cut the start of it.
+                    if (inputTokens >= numCtx - 16) {
+                      process.stderr.write(`\n[warning] Prompt may have been cut (${inputTokens} tokens, window ${numCtx}). Raise OLLAMA_NUM_CTX.\n`);
+                    }
                   }
                 } catch {
                   // ignore malformed lines

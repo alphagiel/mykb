@@ -197,6 +197,22 @@ OLLAMA_MODEL=llama3.1:70b  # best quality, needs a powerful machine
 OLLAMA_MODEL=llama3.2:3b   # fastest, lowest memory usage
 ```
 
+mywj asks Ollama for an 8192-token window (Ollama's own default can be as low as 4096, and it cuts long prompts silently). If answers seem to miss your notes, or you see a "Prompt may have been cut" warning, raise it. More window uses more memory:
+
+```
+OLLAMA_NUM_CTX=16384
+```
+
+## Measuring answer quality
+
+`npm run eval` checks whether search finds the right notes. It runs search only: no AI model, no API key, no cost.
+
+1. Copy `eval/questions.example.json` to `eval/questions.json` (git ignores that name, so your real questions stay private).
+2. Fill it with 20-30 real questions. Each has `expected` (file names that should show up) and optionally `mustContain` (text the matching chunk must have).
+3. Run: `MYWJ_DB_PATH=/path/to/index.db npm run eval` (or pass another file: `npm run eval -- path/to/questions.json`).
+
+It prints hit@5 (was an expected file in the top 5?), MRR (how high it ranked) and the misses. Run it before and after a change to see if search got better. The `eval/` folder is not published to npm.
+
 ---
 
 ## Using Claude or OpenAI instead
