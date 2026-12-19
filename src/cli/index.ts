@@ -406,7 +406,7 @@ async function handleChat(topK = 5, resume: { continue?: boolean; session?: stri
       console.log('mywj  (Esc to cancel)');
       console.log('='.repeat(60));
       const { usage, updatedHistory } = await chatTurn(question, embedder, store, provider.provider, history, topK, controller.signal);
-      if (updatedHistory.length > history.length && usage?.answerText) {
+      if (!controller.signal.aborted && updatedHistory.length > history.length && usage?.answerText) {
         store.chat.appendTurn(sessionId, { question, answer: usage.answerText });
       }
       history = updatedHistory;
