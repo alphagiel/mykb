@@ -22,7 +22,7 @@ import { runIngestion } from '../ingestion/engines/ingestionEngine';
 import { runUrlIngestion } from '../ingestion/engines/urlIngestionEngine';
 import { runImageIngestion } from '../ingestion/engines/imageIngestionEngine';
 import { askQuestion, chatTurn } from '../query/engine';
-import { historyCapWarning, resolveHistoryTurns } from '../query/historyWindow';
+import { historyCapWarning, markHistoryFlagSource, resolveHistoryTurns } from '../query/historyWindow';
 import { resolveProvider, resolveVisionProvider } from '../llm';
 import { ConversationTurn, DocumentRef } from '../types';
 import { listNotes, createNote, deleteNote } from '../notes';
@@ -357,7 +357,7 @@ async function handleAsk(question: string, topK = 5): Promise<void> {
 
 // --history-turns beats the env var: set it so the query engine sees one source.
 function applyHistoryFlag(flag?: string): void {
-  if (flag !== undefined) process.env.MYWJ_HISTORY_TURNS = flag;
+  if (flag !== undefined) { process.env.MYWJ_HISTORY_TURNS = flag; markHistoryFlagSource(); }
   const warning = historyCapWarning(resolveHistoryTurns());
   if (warning) console.error(`Warning: ${warning}`);
 }
@@ -673,7 +673,7 @@ program
   .command('chat')
   .description('Start an interactive chat session with conversation history')
   .option('-k, --top-k <n>', 'Number of source chunks to retrieve per turn', '5')
-  .option('--history-turns <n>', 'Past turns sent to the model each turn ("all" = no cap; default 6, env MYWJ_HISTORY_TURNS)')
+  .option('--history-turns <n>', 'Past turns sent to the model each turn (default 6; "all" or "off" = no cap; 0 = none; bad value = 6; env MYWJ_HISTORY_TURNS)')
   .action(async (options: { topK: string; historyTurns?: string }) => {
     applyHistoryFlag(options.historyTurns);
     await handleChat(parseInt(options.topK, 10));
@@ -691,7 +691,7 @@ program
   .description('Start a local web UI for chatting with and managing the knowledge base')
   .option('-p, --port <n>', 'Port to listen on', '3131')
   .option('-k, --top-k <n>', 'Number of source chunks to retrieve per turn', '5')
-  .option('--history-turns <n>', 'Past turns sent to the model each turn ("all" = no cap; default 6, env MYWJ_HISTORY_TURNS)')
+  .option('--history-turns <n>', 'Past turns sent to the model each turn (default 6; "all" or "off" = no cap; 0 = none; bad value = 6; env MYWJ_HISTORY_TURNS)')
   .action(async (options: { port: string; topK: string; historyTurns?: string }) => {
     if (!dbExists()) return;
     applyHistoryFlag(options.historyTurns);

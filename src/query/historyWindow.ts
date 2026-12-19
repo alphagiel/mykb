@@ -10,6 +10,10 @@ import { ConversationTurn } from '../types';
 export const DEFAULT_HISTORY_TURNS = 6;
 const ENV = 'MYWJ_HISTORY_TURNS';
 let warnedBad = false;
+let source = `${ENV}`;
+
+/** Call when the value came from the --history-turns flag, so warnings name the flag. */
+export function markHistoryFlagSource(): void { source = '--history-turns'; }
 
 export interface HistoryWindow {
   turns: ConversationTurn[];
@@ -22,7 +26,7 @@ export function resolveHistoryTurns(raw: string | undefined = process.env[ENV]):
   if (!v) return DEFAULT_HISTORY_TURNS;
   if (v === 'all' || v === 'off') return Infinity;
   if (/^\d+$/.test(v)) return parseInt(v, 10);
-  if (!warnedBad) console.error(`Ignoring ${ENV}="${raw}" (use a whole number or "all"). Using ${DEFAULT_HISTORY_TURNS}.`);
+  if (!warnedBad) console.error(`Ignoring ${source}="${raw}" (use a whole number or "all"). Using ${DEFAULT_HISTORY_TURNS}.`);
   warnedBad = true;
   return DEFAULT_HISTORY_TURNS;
 }
@@ -34,9 +38,12 @@ export function historyCapWarning(maxTurns: number): string | null {
     : null;
 }
 
+// Rule for a bad raw number: NaN or negative = use the default (6), never guess.
+// Infinity = send all. Fractions round down. 0 = send nothing.
 export function windowHistory(history: ConversationTurn[], maxTurns = resolveHistoryTurns()): HistoryWindow {
-  if (history.length <= maxTurns) return { turns: history, dropped: 0 };
-  return { turns: maxTurns === 0 ? [] : history.slice(-maxTurns), dropped: history.length - maxTurns };
+  const n = Number.isNaN(maxTurns) || maxTurns < 0 ? DEFAULT_HISTORY_TURNS : Math.floor(maxTurns);
+  if (history.length <= n) return { turns: history, dropped: 0 };
+  return { turns: n === 0 ? [] : history.slice(-n), dropped: history.length - n };
 }
 
 export function trimNotice(win: HistoryWindow, total: number): string {

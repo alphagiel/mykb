@@ -16,6 +16,9 @@ import { ConversationTurn, EmbeddingProvider, LLMProvider, SearchResult, UsageSt
 import { rewriteQuery } from './rewriter';
 import { trimNotice, windowHistory } from './historyWindow';
 
+// Trim notice prints on the first drop, then only if the number of turns kept changes.
+let lastNoticeKept = -1;
+
 function chunkHeader(c: SearchResult): string {
   const name = path.basename(c.filePath);
   const fmt  = (d: Date) => d.toISOString().slice(0, 10);
@@ -151,7 +154,11 @@ export async function chatTurn(
 
   const context = chunks.map((c, i) => `[${i + 1}] ${chunkHeader(c)}\n${c.content}`).join('\n\n---\n\n');
   const win = windowHistory(history);
-  if (win.dropped > 0) console.log(`(${trimNotice(win, history.length)})`);
+  if (win.dropped === 0) lastNoticeKept = -1;
+  else if (win.turns.length !== lastNoticeKept) {
+    console.log(`(${trimNotice(win, history.length)})`);
+    lastNoticeKept = win.turns.length;
+  }
   const usage = await llm.answer(question, context, win.turns, signal);
 
   const fileToIndices = new Map<string, number[]>();
