@@ -13,6 +13,7 @@
 import Database from 'better-sqlite3';
 import * as fs from 'fs';
 import * as path from 'path';
+import { createSQLiteChatSessions, createMemoryChatSessions, chatSavingEnabled } from './chatSessions';
 import { DocumentRef, FileMetadata, VectorStore, SearchResult } from '../types';
 
 export function createSQLiteVectorStore(dbPath: string): VectorStore {
@@ -84,7 +85,10 @@ export function createSQLiteVectorStore(dbPath: string): VectorStore {
     }
   }
 
+  const chat = chatSavingEnabled() ? createSQLiteChatSessions(db) : createMemoryChatSessions();
+
   return {
+    chat,
     async addDocument(filePath: string, contentHash: string, meta?: FileMetadata): Promise<number> {
       const createdAt  = meta ? Math.floor(meta.createdAt.getTime()  / 1000) : null;
       const modifiedAt = meta ? Math.floor(meta.modifiedAt.getTime() / 1000) : null;
