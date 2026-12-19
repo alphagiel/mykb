@@ -142,13 +142,14 @@ export async function startServer(opts: ServeOptions): Promise<void> {
     }
   });
 
-  if (!isLoopbackHost(host)) {
-    console.warn(`WARNING: listening on ${host} with no password. Anyone on your network can read and change your notes.`);
-  }
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);
     server.listen(opts.port, host, resolve);
   });
+  // Only after listen worked, so a bad --host doesn't print this and then fail.
+  if (!isLoopbackHost(host)) {
+    console.warn(`WARNING: listening on ${host} with no password. Anyone on your network can read and change your notes.`);
+  }
 }
 
 function sendJson(res: http.ServerResponse, status: number, data: unknown): void {
