@@ -99,6 +99,20 @@ export const PAGE_HTML = `<!doctype html>
   .msg.user { align-self: flex-end; }
   .msg.user .bubble { background: var(--accent); color: var(--accent-text); }
   .bubble { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; font-size: 16px; }
+  .bubble.rich { white-space: normal; }
+  .bubble.rich p { margin: 0 0 0.7em; }
+  .bubble.rich ul { margin: 0.2em 0 0.7em; padding-left: 1.4em; }
+  .bubble.rich > :last-child { margin-bottom: 0; }
+  .bubble code { background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; font-size: 0.9em; }
+  .thinking { color: var(--muted); font-style: italic; }
+  .dots i { display: inline-block; width: 5px; height: 5px; margin-left: 3px; border-radius: 50%; background: currentColor; opacity: 0.35; animation: pulse 1.2s infinite; }
+  .dots i:nth-child(2) { animation-delay: 0.2s; }
+  .dots i:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes pulse { 50% { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .dots i { animation: none; opacity: 0.7; } }
+  /* Empty-chat hint: pure CSS, comes back by itself when the log is cleared. */
+  #chat-log:empty::before { content: "Ask a question about your notes."; color: var(--text); font-size: 18px; font-weight: 600; }
+  #chat-log:empty::after { content: "For example: What did I decide about the launch date? Or: Summarize my notes from last week."; color: var(--muted); }
   .sources { margin-top: 8px; font-size: 14px; color: var(--muted); }
   .sources code { background: var(--panel); border: 1px solid var(--border); border-radius: 4px; padding: 2px 6px; display: inline-block; margin: 2px 0; }
   #chat-form { display: flex; gap: 8px; padding-top: 12px; padding-bottom: 12px; border-top: 1px solid var(--border); flex-shrink: 0; }
@@ -216,6 +230,26 @@ function esc(s) {
   return String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 }
 
+// Light answer formatting. Escape first, then bold, inline code and "- " bullets.
+function fmt(s) {
+  const inline = t => t.replace(/\\*\\*([^*]+)\\*\\*/g, '<strong>$1</strong>').replace(/\\x60([^\\x60]+)\\x60/g, '<code>$1</code>');
+  let html = '', mode = '';
+  const close = () => { html += mode === 'ul' ? '</ul>' : mode === 'p' ? '</p>' : ''; mode = ''; };
+  for (const line of esc(s).split('\\n')) {
+    const b = line.match(/^\\s*[-*] +(.+)$/);
+    if (b) { if (mode !== 'ul') { close(); html += '<ul>'; mode = 'ul'; } html += '<li>' + inline(b[1]) + '</li>'; }
+    else if (!line.trim()) close();
+    else { if (mode !== 'p') { close(); html += '<p>'; mode = 'p'; } else html += '<br>'; html += inline(line); }
+  }
+  close();
+  return html;
+}
+
+// Friendly error text. Adds a hint when the AI model looks unreachable.
+function friendly(msg) {
+  return 'Something went wrong: ' + msg + (/fetch|ECONNREFUSED|ollama|connect/i.test(msg) ? ' (The AI model may not be running.)' : '');
+}
+
 // ── Nav ──────────────────────────────────────────────────────────────────
 document.querySelectorAll('nav button').forEach(btn => {
   btn.addEventListener('click', () => {
@@ -247,7 +281,8 @@ const chatSend = document.getElementById('chat-send');
 function addMessage(role, html) {
   const div = document.createElement('div');
   div.className = 'msg ' + role;
-  div.innerHTML = '<div class="role">' + role + '</div><div class="bubble">' + html + '</div>';
+  const label = role === 'user' ? 'You' : role === 'assistant' ? 'Answer' : role;
+  div.innerHTML = '<div class="role">' + label + '</div><div class="bubble' + (role === 'assistant' ? ' rich' : '') + '">' + html + '</div>';
   chatLog.appendChild(div);
   chatLog.scrollTop = chatLog.scrollHeight;
   return div;
@@ -260,21 +295,24 @@ chatForm.addEventListener('submit', async (e) => {
   chatInput.value = '';
   addMessage('user', esc(question));
   chatSend.disabled = true;
-  const thinking = addMessage('assistant', 'Thinking…');
+  chatSend.textContent = 'Asking…';
+  const thinking = addMessage('assistant', '<span class="thinking">Thinking<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span></span>');
 
   try {
     const data = await api('/api/chat', { method: 'POST', body: JSON.stringify({ question, sessionId }) });
-    let html = esc(data.answer);
+    let html = fmt(data.answer);
     if (data.sources && data.sources.length) {
-      html += '<div class="sources">Sources: ' + data.sources.map(s =>
+      html += '<div class="sources">From your notes: ' + data.sources.map(s =>
         '<code>' + esc(s.filePath.split('/').pop()) + '</code>'
       ).join(' ') + '</div>';
     }
     thinking.querySelector('.bubble').innerHTML = html;
+    thinking.scrollIntoView({ block: 'start' });
   } catch (err) {
-    thinking.querySelector('.bubble').textContent = 'Error: ' + err.message;
+    thinking.querySelector('.bubble').textContent = friendly(err.message);
   } finally {
     chatSend.disabled = false;
+    chatSend.textContent = 'Ask';
   }
 });
 
@@ -305,7 +343,7 @@ async function loadSession() {
     const data = await api('/api/session?sessionId=' + encodeURIComponent(sessionId));
     for (const t of data.turns) {
       addMessage('user', esc(t.question));
-      addMessage('assistant', esc(t.answer));
+      addMessage('assistant', fmt(t.answer));
     }
   } catch {}
 }
@@ -317,7 +355,7 @@ async function loadNotes() {
   list.innerHTML = '<div class="empty">Loading…</div>';
   try {
     const notes = await api('/api/notes');
-    if (!notes.length) { list.innerHTML = '<div class="empty">No notes yet.</div>'; return; }
+    if (!notes.length) { list.innerHTML = '<div class="empty">No notes yet. Save one above.</div>'; return; }
     list.innerHTML = notes.map(n => \`
       <div class="card card-row">
         <div>
@@ -330,12 +368,17 @@ async function loadNotes() {
     list.querySelectorAll('.danger-btn').forEach(btn => {
       btn.addEventListener('click', async () => {
         if (!confirm('Delete this note?')) return;
-        await api('/api/notes/' + encodeURIComponent(btn.dataset.file), { method: 'DELETE' });
-        loadNotes();
+        try {
+          await api('/api/notes/' + encodeURIComponent(btn.dataset.file), { method: 'DELETE' });
+          loadNotes();
+        } catch (err) {
+          btn.textContent = 'Could not delete';
+          btn.title = err.message;
+        }
       });
     });
   } catch (err) {
-    list.innerHTML = '<div class="empty">Failed to load notes: ' + esc(err.message) + '</div>';
+    list.innerHTML = '<div class="empty">Could not load notes: ' + esc(err.message) + '</div>';
   }
 }
 
@@ -353,7 +396,7 @@ document.getElementById('note-save').addEventListener('click', async () => {
     loadNotes();
     loadStats();
   } catch (err) {
-    status.textContent = 'Error: ' + err.message;
+    status.textContent = 'Could not save the note: ' + err.message;
   }
 });
 
@@ -369,7 +412,7 @@ document.getElementById('ingest-run').addEventListener('click', async () => {
     result.textContent = \`Done. total=\${r.total} ingested=\${r.ingested} skipped=\${r.skipped} failed=\${r.failed}\`;
     loadStats();
   } catch (err) {
-    result.textContent = 'Error: ' + err.message;
+    result.textContent = 'Could not ingest: ' + err.message;
   }
 });
 
