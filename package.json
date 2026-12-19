@@ -29,6 +29,7 @@
     "build": "tsc",
     "dev": "tsx src/cli/index.ts",
     "start": "node dist/cli/index.js",
+    "eval": "tsx eval/run.ts",
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
