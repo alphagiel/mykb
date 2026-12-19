@@ -44,7 +44,8 @@ export function createGuard(bindHost: string, port: number): Guard {
     const p = splitHost(value);
     if (!p || p.port !== String(port)) return false;
     // A number can't be a website name, so it can't be a rebinding trick.
-    return net.isIP(p.name) !== 0 || names.has(p.name);
+    // .local names are Bonjour names (a phone opening the Mac by name). Public DNS doesn't serve them.
+    return net.isIP(p.name) !== 0 || names.has(p.name) || /^([a-z0-9-]+\.)+local$/.test(p.name);
   }
 
   return {

@@ -385,7 +385,7 @@ mywj serve --host 0.0.0.0       # whole network, e.g. to open it from your phone
 
 - By default only this Mac can reach the server. You can also set `MYWJ_HOST`; the `--host` flag wins.
 - **There is no password.** With `--host` set to anything but this Mac, `serve` prints a warning: anyone on your network can read and change your notes, saved chats and facts, and can ingest any folder on this Mac. Use it only on a network you trust.
-- Every request must use a host name the server expects (`localhost`, `127.0.0.1`, `[::1]`, plus an IP number or this Mac's name when you opt in to the network). Anything else gets `403 forbidden host`. This stops a website you visit from reaching the server through a DNS trick.
+- Every request must use a host name the server expects (`localhost`, `127.0.0.1`, `[::1]`, plus an IP number, this Mac's name or any `.local` name when you opt in to the network). Anything else gets `403 forbidden host`. This stops a website you visit from reaching the server through a DNS trick.
 - A request that carries an `Origin` header (browsers add it on writes) must come from the same address it was sent to. Otherwise: `403 forbidden origin`. This stops other websites from changing your notes. `curl` sends no `Origin` and keeps working.
 
 ---
