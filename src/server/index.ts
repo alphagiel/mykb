@@ -103,6 +103,7 @@ export async function startServer(opts: ServeOptions): Promise<void> {
           sources: result.sources,
           usage: result.usage,
           provider: provider.name,
+          historyTrimmed: result.historyTrimmed,
         });
         return;
       }

@@ -14,6 +14,10 @@
 import * as path from 'path';
 import { ConversationTurn, EmbeddingProvider, LLMProvider, SearchResult, UsageStats, VectorStore } from '../types';
 import { rewriteQuery } from './rewriter';
+import { trimNotice, windowHistory } from './historyWindow';
+
+// Trim notice prints on the first drop, then only if the number of turns kept changes.
+let lastNoticeKept = -1;
 
 function chunkHeader(c: SearchResult): string {
   const name = path.basename(c.filePath);
@@ -94,6 +98,8 @@ export interface ApiChatResult {
   sources: Array<{ filePath: string; indices: number[] }>;
   usage: UsageStats | null;
   updatedHistory: ConversationTurn[];
+  /** Number of older turns left out of the prompt (history cap). 0 = all sent. */
+  historyTrimmed: number;
 }
 
 // Same retrieval/answer flow as chatTurn, but returns structured data instead of
@@ -110,11 +116,12 @@ export async function apiChat(
   const chunks = await hybridSearch(searchQuery, embedder, store, topK);
 
   if (chunks.length === 0) {
-    return { answer: null, sources: [], usage: null, updatedHistory: history };
+    return { answer: null, sources: [], usage: null, updatedHistory: history, historyTrimmed: 0 };
   }
 
   const context = chunks.map((c, i) => `[${i + 1}] ${chunkHeader(c)}\n${c.content}`).join('\n\n---\n\n');
-  const usage = await llm.answer(question, context, history);
+  const win = windowHistory(history);
+  const usage = await llm.answer(question, context, win.turns);
 
   const fileToIndices = new Map<string, number[]>();
   chunks.forEach((c, i) => {
@@ -125,7 +132,7 @@ export async function apiChat(
   const sources = Array.from(fileToIndices, ([filePath, indices]) => ({ filePath, indices }));
 
   const updatedHistory = usage?.answerText ? [...history, { question, answer: usage.answerText }] : history;
-  return { answer: usage?.answerText ?? null, sources, usage, updatedHistory };
+  return { answer: usage?.answerText ?? null, sources, usage, updatedHistory, historyTrimmed: win.dropped };
 }
 
 export async function chatTurn(
@@ -146,7 +153,13 @@ export async function chatTurn(
   }
 
   const context = chunks.map((c, i) => `[${i + 1}] ${chunkHeader(c)}\n${c.content}`).join('\n\n---\n\n');
-  const usage = await llm.answer(question, context, history, signal);
+  const win = windowHistory(history);
+  if (win.dropped === 0) lastNoticeKept = -1;
+  else if (win.turns.length !== lastNoticeKept) {
+    console.log(`(${trimNotice(win, history.length)})`);
+    lastNoticeKept = win.turns.length;
+  }
+  const usage = await llm.answer(question, context, win.turns, signal);
 
   const fileToIndices = new Map<string, number[]>();
   chunks.forEach((c, i) => {

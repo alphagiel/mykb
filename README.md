@@ -222,6 +222,10 @@ MYWJ_DB_PATH=/tmp/mywj-eval-copy.db npm run eval
 
 It prints hit@5 (was an expected file in the top 5?), MRR (how high it ranked) and the misses. Both numbers use the same cutoff: only the first 5 search results count. An expected file at rank 6 or lower counts as a miss (hit@5 no, MRR 0). Run it before and after a change to see if search got better. The `eval/` folder is not published to npm.
 
+### Long chats
+
+Every past turn is re-sent to the model on each new question, so long chats cost more. By default only the last 6 turns are sent (your full chat is still kept). Change it with `--history-turns <n>` on `mywj chat` / `mywj serve`, or `MYWJ_HISTORY_TURNS=<n>`. Use `all` (or `off`) to send everything. A bad value falls back to 6. `0` sends no history, so follow-up questions won't work.
+
 ---
 
 ## Using Claude or OpenAI instead
