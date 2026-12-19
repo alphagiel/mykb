@@ -376,6 +376,21 @@ mywj stats
 
 ---
 
+### Web UI security
+
+```bash
+mywj serve                      # this Mac only (127.0.0.1), the safe default
+mywj serve --host 0.0.0.0       # whole network, e.g. to open it from your phone by IP
+```
+
+- By default only this Mac can reach the server. You can also set `MYWJ_HOST`; the `--host` flag wins.
+- With `--host` set to anything but this Mac, `serve` prints one warning line: `WARNING: listening on <host> with no password. Anyone on your network can read and change your notes.` It prints only after the server has started.
+- **There is still no password** when you opt in to the network. The Host and Origin checks below do **not** protect you from other devices on the same network: anyone there who can reach the port can read and change your notes. They only stop other websites in your browser from doing it. Use it only on a network you trust.
+- Every request must use a host name the server expects (`localhost`, `127.0.0.1`, `[::1]`, plus an IP number, this Mac's name or any `.local` name when you opt in to the network). Anything else gets `403 forbidden host`. This stops a website you visit from reaching the server through a DNS trick.
+- A request that carries an `Origin` header (browsers add it on writes) must come from the same address it was sent to. Otherwise: `403 forbidden origin`. This stops other websites from changing your notes. `curl` sends no `Origin` and keeps working.
+
+---
+
 ### Development mode (no build step needed)
 
 ```bash
