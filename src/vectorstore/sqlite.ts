@@ -105,10 +105,11 @@ export function createSQLiteVectorStore(dbPath: string): VectorStore {
                                                 ingested_at      = strftime('%s', 'now'),
                                                 file_created_at  = excluded.file_created_at,
                                                 file_modified_at = excluded.file_modified_at,
-                                                file_size_bytes  = excluded.file_size_bytes`
+                                                file_size_bytes  = excluded.file_size_bytes
+           RETURNING id`
         )
-        .run(filePath, contentHash, createdAt, modifiedAt, sizeBytes);
-      return result.lastInsertRowid as number;
+        .get(filePath, contentHash, createdAt, modifiedAt, sizeBytes) as { id: number };
+      return result.id;
     },
 
     async documentExists(filePath: string, contentHash: string): Promise<boolean> {

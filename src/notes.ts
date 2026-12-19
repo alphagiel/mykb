@@ -42,11 +42,23 @@ export async function createNote(
 
   const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-  const fileName = `${slug}-${ts}.md`;
-  const filePath = path.join(capturesDir, fileName);
   const fileContent = `# ${title}\n\n${content}\n`;
 
-  fs.writeFileSync(filePath, fileContent, 'utf-8');
+  // Never overwrite: 'wx' fails if the file exists, so we try -2, -3, ... instead.
+  // The OS picks one winner when two saves race, so both notes are kept.
+  let fileName = '';
+  let filePath = '';
+  for (let n = 1; ; n++) {
+    fileName = n === 1 ? `${slug}-${ts}.md` : `${slug}-${ts}-${n}.md`;
+    filePath = path.join(capturesDir, fileName);
+    try {
+      fs.writeFileSync(filePath, fileContent, { encoding: 'utf-8', flag: 'wx' });
+      break;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+      if (n >= 1000) throw new Error('Could not find a free file name for this note');
+    }
+  }
 
   const contentHash = createHash('sha256').update(fileContent).digest('hex');
   const embedder = createLocalEmbeddingProvider();
