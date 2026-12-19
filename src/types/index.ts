@@ -87,6 +87,19 @@ export interface ChatSessionStore {
   deleteSession(sessionId: string): void;
 }
 
+/** A few facts about the user, shown to the AI every chat. Written only on purpose. */
+export interface UserFactsStore {
+  add(fact: string): { ok: true; fact: string; count: number } | { ok: false; reason: string };
+  /** Oldest first. */
+  list(): string[];
+  /** 1-based position, as shown by `mywj memory`. Returns false if there is no such fact. */
+  remove(position: number): boolean;
+  /** Returns how many facts were deleted. */
+  clear(): number;
+  /** The text block put in front of the context. Empty string when no facts are saved. */
+  renderForPrompt(): string;
+}
+
 export interface DocumentRef {
   id: number;
   filePath: string;
@@ -94,6 +107,7 @@ export interface DocumentRef {
 
 export interface VectorStore {
   chat: ChatSessionStore;
+  profile: UserFactsStore;
   addDocument(filePath: string, contentHash: string, meta?: FileMetadata): Promise<number>;
   documentExists(filePath: string, contentHash: string): Promise<boolean>;
   addChunk(documentId: number, content: string, embedding: number[], chunkIndex: number): Promise<void>;
