@@ -6,15 +6,25 @@ Point it at your tickets, notes, or exports and ask natural language questions o
 
 ## What's new
 
-**0.5.4** — 🖥️ Web UI: `mywj serve` starts a local web interface (default `http://localhost:3131`) with Chat, Notes, and Ingest tabs — the same knowledge base and pipeline as the CLI, now usable without a terminal.
+**0.6.0** — 💬 Memory for your chats
+- **Saved chats.** Chats survive a restart. `mywj chat --continue` resumes the last one and `mywj sessions` lists them. The web page keeps your chat when you reload, and "New chat" starts fresh. Turn saving off with `MYWJ_SAVE_CHATS=0`.
+- **Facts about you.** `mywj remember "..."` saves a short fact the model sees on every question. See [Facts about you](#facts-about-you).
+- **Cheaper long chats.** Only the last 6 turns go to the model (`--history-turns`). See [Long chats](#long-chats).
+- **Bigger Ollama window.** `OLLAMA_NUM_CTX` defaults to 8192, so long notes don't get cut off.
+- **Search quality check.** `npm run eval` scores search on your own test questions, with no AI model. See [Measuring answer quality](#measuring-answer-quality).
+- **Easier web page.** Bigger buttons, 16px text, clearer borders, keyboard focus rings.
+
+Chats and facts are stored as plain text in your database, next to your notes.
 
 <table>
 <tr>
-<td width="33%"><img src="docs/screenshots/chat.png" alt="Chat tab" /></td>
-<td width="33%"><img src="docs/screenshots/notes.png" alt="Notes tab" /></td>
-<td width="33%"><img src="docs/screenshots/ingest.png" alt="Ingest tab" /></td>
+<td width="33%"><img src="docs/screenshots/chat.png" alt="Chat tab: ask questions about your notes" /></td>
+<td width="33%"><img src="docs/screenshots/notes.png" alt="Notes tab: save quick notes" /></td>
+<td width="33%"><img src="docs/screenshots/ingest.png" alt="Ingest tab: index a folder" /></td>
 </tr>
 </table>
+
+**0.5.4** — 🖥️ Web UI: `mywj serve` starts a local web interface (default `http://localhost:3131`) with Chat, Notes, and Ingest tabs — the same knowledge base and pipeline as the CLI, now usable without a terminal.
 
 **0.5.3** — 🔗 Related-document detection: every ingest command (`ingest`, `ingest-url`, `ingest-image`) now spots when new content shares a ticket ID with something already in the KB and asks whether to merge it in, instead of always creating a separate fragmented document.
 
