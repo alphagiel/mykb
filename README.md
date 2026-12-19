@@ -339,6 +339,25 @@ Chat ids are 1-128 characters (longer ones are rejected). Type `/new` inside a c
 
 ---
 
+### Facts about you
+
+Save a few facts the AI always sees, so you never repeat them (your projects, ticket prefix, role, how you like answers written).
+
+```bash
+mywj remember "My ticket prefix is NN and I work on the buyer app"
+mywj memory                  # lists saved facts, numbered
+mywj forget 2                # deletes fact number 2
+mywj forget --all            # deletes every fact
+```
+
+- Saved only when you run `remember`. Never filled in from your chats.
+- Capped at **8 facts, 160 characters each**. Over the cap, `remember` refuses; nothing is cut silently. At the cap the facts add about 400 tokens to each question.
+- Works in `chat`, `ask` and the web chat. The web UI has no screen for editing them: use the commands.
+- **Stored on disk** as plain text in the same `index.db` (table `user_facts`), and **sent to whichever model answers**, including Claude or OpenAI if you set a key. Don't save passwords or secrets. Anyone who can read or copy that file can read your facts.
+- One list for the whole database (no user id). `MYWJ_DB_PATH` gives you a separate list per database.
+
+---
+
 ### Check what's indexed
 
 ```bash
@@ -402,12 +421,14 @@ src/
 │   ├── index.ts                resolveProvider() / resolveVisionProvider() — Claude → OpenAI → Ollama
 │   ├── anthropic.ts            Claude — chat + image transcription
 │   ├── openai.ts                OpenAI — chat + image transcription
-│   └── ollama.ts                Ollama — chat only (no local vision model by default)
+│   ├── ollama.ts                Ollama — chat only (no local vision model by default)
+│   └── withProfile.ts           wraps any provider; adds your saved facts to each question
 ├── embeddings/
 │   └── local.ts               local embeddings via @xenova/transformers (all-MiniLM-L6-v2)
 ├── vectorstore/
 │   ├── sqlite.ts              better-sqlite3 + cosine similarity in JS
-│   └── chatSessions.ts        saved chat turns (`chat_turns` table)
+│   ├── chatSessions.ts        saved chat turns (`chat_turns` table)
+│   └── userFacts.ts           saved facts about you (`user_facts` table)
 └── query/
     └── engine.ts              top-k retrieval + LLM synthesis (streaming)
 ```
@@ -441,8 +462,9 @@ Schema:
 | `documents` | `id`, `file_path`, `content_hash`, `ingested_at`              |
 | `chunks`    | `id`, `document_id`, `content`, `embedding`, `chunk_index`    |
 | `chat_turns`| `id`, `session_id`, `question`, `answer`, `created_at`        |
+| `user_facts`| `id`, `fact`, `created_at`                                     |
 
-`chat_turns` is added automatically the first time you run any `mywj` command after upgrading (it never touches your existing notes). Not created if `MYWJ_SAVE_CHATS=0`.
+`chat_turns` is added automatically the first time you run any `mywj` command after upgrading (it never touches your existing notes). Not created if `MYWJ_SAVE_CHATS=0`. `user_facts` is added the same way (`CREATE TABLE IF NOT EXISTS`, safe to run twice).
 
 Chunks are deleted automatically when their parent document is removed (`ON DELETE CASCADE`).
 

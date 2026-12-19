@@ -12,6 +12,7 @@ import * as fs from 'fs';
 import { createLocalEmbeddingProvider } from '../embeddings/local';
 import { createSQLiteVectorStore } from '../vectorstore/sqlite';
 import { resolveProvider } from '../llm';
+import { withProfile } from '../llm/withProfile';
 import { apiChat } from '../query/engine';
 import { runIngestion } from '../ingestion/engines/ingestionEngine';
 import { ParserRegistry } from '../ingestion/parsers';
@@ -97,8 +98,9 @@ export async function startServer(opts: ServeOptions): Promise<void> {
           return;
         }
 
+        const answerer = withProfile(provider.provider, store.profile);
         const history = store.chat.getTurns(sessionId);
-        const result = await apiChat(question, embedder, store, provider.provider, history, opts.topK);
+        const result = await apiChat(question, embedder, store, answerer, history, opts.topK);
         // Save the new turn from the question + answer (not from updatedHistory).
         // A failed save must not lose the answer the user already waited for.
         const saveError = result.answer ? trySaveTurn(store.chat, sessionId, { question, answer: result.answer }) : undefined;

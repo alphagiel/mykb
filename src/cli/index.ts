@@ -26,6 +26,8 @@ import { historyCapWarning, markHistoryFlagSource, resolveHistoryTurns } from '.
 import { resolveProvider, resolveVisionProvider } from '../llm';
 import { ConversationTurn, DocumentRef } from '../types';
 import { listNotes, createNote, deleteNote } from '../notes';
+import { withProfile } from '../llm/withProfile';
+import { registerProfileCommands } from './profileCommands';
 import { pickChatSession, printRecentTurns, printSessions, newCliSessionId } from './chatSession';
 
 const DEFAULT_DB_DIR = path.join(process.env.HOME ?? process.env.USERPROFILE ?? process.cwd(), '.myworkjournal');
@@ -321,6 +323,7 @@ async function handleAsk(question: string, topK = 5): Promise<void> {
 
   const embedder = createLocalEmbeddingProvider();
   const store = createSQLiteVectorStore(DB_PATH);
+  provider.provider = withProfile(provider.provider, store.profile);
 
   // Embed before printing so model-load logs don't interrupt the output
   const queryEmbedding = await embedder.embed(question);
@@ -376,6 +379,7 @@ async function handleChat(topK = 5, resume: { continue?: boolean; session?: stri
 
   const embedder = createLocalEmbeddingProvider();
   const store = createSQLiteVectorStore(DB_PATH);
+  provider.provider = withProfile(provider.provider, store.profile);
 
   const choice = pickChatSession(store.chat, resume);
   if (choice.failed) { console.error(choice.notice); return; }
@@ -733,6 +737,8 @@ program
     }
     console.log(`myworkjournal running at http://localhost:${port}`);
   });
+
+registerProfileCommands(program, () => (dbExists() ? createSQLiteVectorStore(DB_PATH).profile : null));
 
 if (process.argv.length <= 2) {
   runInteractive();
