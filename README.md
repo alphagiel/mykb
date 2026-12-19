@@ -308,7 +308,7 @@ mywj chat --session <id>     # picks up a specific chat (-s)
 mywj sessions                # lists saved chats
 ```
 
-Type `/new` inside a chat to start a fresh one. In the web UI, your chat comes back after a page reload or restart; **New chat** deletes the current one and starts clean.
+Chat ids are 1-128 characters (longer ones are rejected). Type `/new` inside a chat to start a fresh one. In the web UI, your chat comes back after a page reload or restart; **New chat** deletes the current one and starts clean.
 
 **Your chats are saved on disk.** Every question and answer is stored in plain text in the same `index.db` as your notes (table `chat_turns`). Anyone who can read or copy that file can read your chats. To turn this off, set `MYWJ_SAVE_CHATS=0`: nothing is saved or loaded, the CLI keeps the chat only while it runs, and the web UI keeps it only in memory until the server stops. Nothing is deleted when you turn it off, so chats you already saved stay in the file.
 

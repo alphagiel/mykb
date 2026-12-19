@@ -17,7 +17,7 @@ import { runIngestion } from '../ingestion/engines/ingestionEngine';
 import { ParserRegistry } from '../ingestion/parsers';
 import { listNotes, createNote, deleteNote } from '../notes';
 import { PAGE_HTML } from './page';
-import { MAX_SESSION_ID_LENGTH, validSessionId } from '../vectorstore/chatSessions';
+import { MAX_SESSION_ID_LENGTH, trySaveTurn, validSessionId } from '../vectorstore/chatSessions';
 
 export interface ServeOptions {
   port: number;
@@ -100,8 +100,10 @@ export async function startServer(opts: ServeOptions): Promise<void> {
         const history = store.chat.getTurns(sessionId);
         const result = await apiChat(question, embedder, store, provider.provider, history, opts.topK);
         // Save the new turn from the question + answer (not from updatedHistory).
-        if (result.answer) store.chat.appendTurn(sessionId, { question, answer: result.answer });
+        // A failed save must not lose the answer the user already waited for.
+        const saveError = result.answer ? trySaveTurn(store.chat, sessionId, { question, answer: result.answer }) : undefined;
         sendJson(res, 200, {
+          ...(saveError ? { saveError } : {}),
           answer: result.answer ?? 'No relevant information found in the knowledge base.',
           sources: result.sources,
           usage: result.usage,
@@ -113,14 +115,14 @@ export async function startServer(opts: ServeOptions): Promise<void> {
 
       if (req.method === 'POST' && url.pathname === '/api/reset') {
         const body = await readJsonBody(req);
-        const sessionId = String(body.sessionId ?? 'default');
+        const sessionId = String(body.sessionId ?? 'default').trim();
         store.chat.deleteSession(sessionId);
         sendJson(res, 200, { ok: true });
         return;
       }
 
       if (req.method === 'GET' && url.pathname === '/api/session') {
-        const sessionId = url.searchParams.get('sessionId') ?? '';
+        const sessionId = (url.searchParams.get('sessionId') ?? '').trim();
         sendJson(res, 200, { turns: sessionId ? store.chat.getTurns(sessionId) : [] });
         return;
       }

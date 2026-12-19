@@ -21,6 +21,18 @@ function assertSessionId(id: string): void {
   if (!validSessionId(id)) throw new Error(`Invalid chat session id (must be 1-${MAX_SESSION_ID_LENGTH} characters)`);
 }
 
+/** Saves a turn without ever throwing. Returns a short error text if saving failed, else undefined. */
+export function trySaveTurn(chat: ChatSessionStore, sessionId: string, turn: ConversationTurn): string | undefined {
+  try {
+    chat.appendTurn(sessionId, turn);
+    return undefined;
+  } catch (err) {
+    const msg = (err as Error).message || 'unknown error';
+    console.error(`Could not save chat turn: ${msg}`);
+    return msg;
+  }
+}
+
 export function chatSavingEnabled(): boolean {
   return process.env.MYWJ_SAVE_CHATS !== '0';
 }
