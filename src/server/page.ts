@@ -12,48 +12,66 @@ export const PAGE_HTML = `<!doctype html>
     --bg: #0f1115;
     --panel: #171a21;
     --border: #2a2e37;
+    --field: #687083;
     --text: #e6e8eb;
     --muted: #9aa2af;
     --accent: #6ea8fe;
     --accent-text: #06121f;
     --danger: #ff6b6b;
+    --gutter: 16px;
   }
   @media (prefers-color-scheme: light) {
     :root {
       --bg: #f5f6f8;
       --panel: #ffffff;
       --border: #e1e4e9;
+      --field: #7d8694;
       --text: #1b1f27;
       --muted: #5b6472;
       --accent: #2563eb;
       --accent-text: #ffffff;
-      --danger: #d1373f;
+      --danger: #b42a32;
     }
   }
+  @media (min-width: 700px) { :root { --gutter: 20px; } }
   * { box-sizing: border-box; }
   body {
     margin: 0;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 16px;
     background: var(--bg);
     color: var(--text);
     height: 100vh;
+    height: 100dvh;
     display: flex;
     flex-direction: column;
+    -webkit-text-size-adjust: 100%;
+  }
+  /* One centered column (max 760px) shared by header, tabs, chat and panels. */
+  header, nav, #chat-log, #chat-form, .panel-body {
+    padding-left: max(var(--gutter), calc((100% - 760px) / 2));
+    padding-right: max(var(--gutter), calc((100% - 760px) / 2));
+  }
+  button:focus-visible, input:focus-visible, textarea:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
   header {
-    padding: 14px 20px;
+    padding-top: 12px;
+    padding-bottom: 12px;
     border-bottom: 1px solid var(--border);
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 12px;
     flex-shrink: 0;
   }
-  header h1 { font-size: 15px; margin: 0; font-weight: 600; }
-  header .stats { font-size: 12px; color: var(--muted); }
+  header h1 { font-size: 17px; margin: 0; font-weight: 600; }
+  header .stats { font-size: 14px; color: var(--muted); }
   nav {
     display: flex;
     gap: 4px;
-    padding: 8px 20px 0;
+    padding-top: 6px;
     border-bottom: 1px solid var(--border);
     flex-shrink: 0;
   }
@@ -61,52 +79,63 @@ export const PAGE_HTML = `<!doctype html>
     background: none;
     border: none;
     color: var(--muted);
-    padding: 8px 14px;
-    font-size: 13px;
+    padding: 8px 16px;
+    min-height: 44px;
+    font-size: 16px;
+    font-family: inherit;
     cursor: pointer;
-    border-bottom: 2px solid transparent;
+    border-bottom: 3px solid transparent;
   }
   nav button.active { color: var(--text); border-bottom-color: var(--accent); }
-  main { flex: 1; overflow: hidden; display: flex; }
-  .view { flex: 1; display: none; flex-direction: column; overflow: hidden; }
+  @media (max-width: 520px) { nav button { flex: 1; padding: 8px 4px; } }
+  main { flex: 1; min-height: 0; overflow: hidden; display: flex; }
+  .view { flex: 1; min-width: 0; display: none; flex-direction: column; overflow: hidden; }
   .view.active { display: flex; }
 
   /* Chat */
-  #chat-log { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
-  .msg { max-width: 720px; }
-  .msg .role { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-bottom: 4px; }
+  #chat-log { flex: 1; overflow-y: auto; padding-top: 20px; padding-bottom: 20px; display: flex; flex-direction: column; gap: 16px; }
+  .msg { max-width: min(720px, 100%); }
+  .msg .role { font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-bottom: 4px; }
   .msg.user { align-self: flex-end; }
   .msg.user .bubble { background: var(--accent); color: var(--accent-text); }
-  .bubble { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; white-space: pre-wrap; line-height: 1.5; font-size: 14px; }
-  .sources { margin-top: 6px; font-size: 12px; color: var(--muted); }
-  .sources code { background: var(--panel); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; }
-  #chat-form { display: flex; gap: 8px; padding: 14px 20px; border-top: 1px solid var(--border); flex-shrink: 0; }
+  .bubble { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; font-size: 16px; }
+  .sources { margin-top: 8px; font-size: 14px; color: var(--muted); }
+  .sources code { background: var(--panel); border: 1px solid var(--border); border-radius: 4px; padding: 2px 6px; display: inline-block; margin: 2px 0; }
+  #chat-form { display: flex; gap: 8px; padding-top: 12px; padding-bottom: 12px; border-top: 1px solid var(--border); flex-shrink: 0; }
   #chat-input {
-    flex: 1; resize: none; border: 1px solid var(--border); border-radius: 8px;
-    background: var(--panel); color: var(--text); padding: 10px 12px; font-size: 14px; font-family: inherit;
+    flex: 1; min-width: 0; resize: none; border: 1px solid var(--field); border-radius: 8px;
+    background: var(--panel); color: var(--text); padding: 10px 12px; font-size: 16px; line-height: 1.4; font-family: inherit;
   }
-  button.primary { background: var(--accent); color: var(--accent-text); border: none; border-radius: 8px; padding: 0 18px; font-size: 14px; cursor: pointer; font-weight: 600; }
+  @media (max-width: 520px) {
+    #chat-form { flex-wrap: wrap; }
+    #chat-input { flex-basis: 100%; }
+    #chat-send, #chat-reset { flex: 1; }
+  }
+  button.primary { background: var(--accent); color: var(--accent-text); border: none; border-radius: 8px; padding: 10px 20px; min-height: 44px; font-size: 16px; font-family: inherit; cursor: pointer; font-weight: 600; }
   button.primary:disabled { opacity: 0.5; cursor: default; }
-  button.ghost { background: none; border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 8px 14px; font-size: 13px; cursor: pointer; }
+  button.ghost { background: none; border: 1px solid var(--field); color: var(--text); border-radius: 8px; padding: 10px 16px; min-height: 44px; font-size: 15px; font-family: inherit; cursor: pointer; }
 
   /* Notes / ingest panels */
-  .panel-body { flex: 1; overflow-y: auto; padding: 20px; max-width: 720px; }
+  .panel-body { flex: 1; overflow-y: auto; padding-top: 20px; padding-bottom: 20px; }
   .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin-bottom: 10px; }
   .card-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-  .card .title { font-size: 14px; font-weight: 500; }
-  .card .meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
-  .section-title { font-size: 13px; font-weight: 600; color: var(--muted); margin: 4px 0 10px; }
+  .card .title { font-size: 16px; font-weight: 500; overflow-wrap: anywhere; }
+  .card .meta { font-size: 14px; color: var(--muted); margin-top: 2px; }
+  .section-title { font-size: 15px; font-weight: 600; color: var(--muted); margin: 4px 0 10px; }
   input[type=text], textarea {
-    width: 100%; border: 1px solid var(--border); border-radius: 8px; background: var(--panel);
-    color: var(--text); padding: 10px 12px; font-size: 14px; font-family: inherit; margin-bottom: 10px;
+    width: 100%; border: 1px solid var(--field); border-radius: 8px; background: var(--panel);
+    color: var(--text); padding: 10px 12px; font-size: 16px; font-family: inherit; margin-bottom: 10px;
   }
-  textarea { resize: vertical; min-height: 100px; }
-  label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px; }
-  .empty { color: var(--muted); font-size: 13px; padding: 20px 0; }
-  .danger-btn { background: none; border: 1px solid var(--border); color: var(--danger); border-radius: 6px; padding: 5px 10px; font-size: 12px; cursor: pointer; }
+  input[type=text] { min-height: 44px; }
+  textarea { resize: vertical; min-height: 120px; }
+  #chat-input { margin-bottom: 0; min-height: 44px; }
+  label { font-size: 14px; color: var(--muted); display: block; margin-bottom: 4px; }
+  .empty { color: var(--muted); font-size: 15px; padding: 20px 0; }
+  .danger-btn { background: none; border: 1px solid var(--field); color: var(--danger); border-radius: 8px; padding: 6px 14px; min-height: 40px; font-size: 14px; font-family: inherit; cursor: pointer; flex-shrink: 0; }
+  @media (pointer: coarse) { .danger-btn, button.ghost { min-height: 44px; } }
   .row { display: flex; gap: 10px; }
   .row > * { flex: 1; }
-  #ingest-result, #note-status { font-size: 13px; color: var(--muted); margin-top: 6px; white-space: pre-wrap; }
+  #ingest-result, #note-status { font-size: 15px; color: var(--muted); margin-top: 8px; white-space: pre-wrap; }
 </style>
 </head>
 <body>
@@ -124,9 +153,9 @@ export const PAGE_HTML = `<!doctype html>
 
 <main>
   <section class="view active" id="view-chat">
-    <div id="chat-log"></div>
+    <div id="chat-log" role="log" aria-live="polite" aria-label="Conversation"></div>
     <form id="chat-form">
-      <textarea id="chat-input" rows="1" placeholder="Ask your knowledge base…"></textarea>
+      <textarea id="chat-input" rows="1" aria-label="Your question" enterkeyhint="send" placeholder="Ask your knowledge base…"></textarea>
       <button class="primary" type="submit" id="chat-send">Ask</button>
       <button class="ghost" type="button" id="chat-reset">New chat</button>
     </form>
@@ -151,9 +180,9 @@ export const PAGE_HTML = `<!doctype html>
     <div class="panel-body">
       <div class="card">
         <label for="ingest-path">Directory path (on this machine)</label>
-        <input type="text" id="ingest-path" placeholder="/absolute/path/to/folder" />
+        <input type="text" id="ingest-path" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="/absolute/path/to/folder" />
         <label for="ingest-ext">Extensions</label>
-        <input type="text" id="ingest-ext" value=".txt,.md,.rtf" />
+        <input type="text" id="ingest-ext" autocapitalize="off" autocorrect="off" spellcheck="false" value=".txt,.md,.rtf" />
         <button class="primary" id="ingest-run">Ingest</button>
         <div id="ingest-result"></div>
       </div>
