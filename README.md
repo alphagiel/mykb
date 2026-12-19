@@ -197,6 +197,10 @@ OLLAMA_MODEL=llama3.1:70b  # best quality, needs a powerful machine
 OLLAMA_MODEL=llama3.2:3b   # fastest, lowest memory usage
 ```
 
+### Long chats
+
+Every past turn is re-sent to the model on each new question, so long chats cost more. By default only the last 6 turns are sent (your full chat is still kept). Change it with `--history-turns <n>` on `mywj chat` / `mywj serve`, or `MYWJ_HISTORY_TURNS=<n>`. Use `all` to send everything. `0` sends no history, so follow-up questions won't work.
+
 ---
 
 ## Using Claude or OpenAI instead
