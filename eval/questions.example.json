@@ -1,0 +1,5 @@
+[
+  { "question": "How do I restart the fake billing service?", "expected": ["billing-runbook.md"], "mustContain": "restart" },
+  { "question": "What did we decide about the sample database migration?", "expected": ["migration-decision.md"] },
+  { "question": "Who owns the imaginary onboarding checklist?", "expected": ["onboarding.md"] }
+]

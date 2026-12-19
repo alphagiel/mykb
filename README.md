@@ -197,6 +197,31 @@ OLLAMA_MODEL=llama3.1:70b  # best quality, needs a powerful machine
 OLLAMA_MODEL=llama3.2:3b   # fastest, lowest memory usage
 ```
 
+mywj asks Ollama for an 8192-token window (Ollama's own default can be as low as 4096, and it cuts long prompts silently). If answers seem to miss your notes, or you see a "Prompt may have been cut" warning, raise it. More window uses more memory:
+
+```
+OLLAMA_NUM_CTX=16384
+```
+
+Use plain whole digits, 512 or more. Anything else (like `0x1000`, `1e4`, `8192abc`) falls back to 8192.
+
+## Measuring answer quality
+
+`npm run eval` checks whether search finds the right notes. It runs search only: no AI model, no API key, no cost.
+
+1. Copy `eval/questions.example.json` to `eval/questions.json` (git ignores that name, so your real questions stay private).
+2. Fill it with 20-30 real questions. Each has `expected` (file names that should show up) and optionally `mustContain` (text the matching chunk must have).
+3. Run: `MYWJ_DB_PATH=/path/to/index.db npm run eval` (or pass another file: `npm run eval -- path/to/questions.json`).
+
+**Careful with your real database.** The eval opens the database through the normal store. That can run migrations or backfills and creates `-wal` and `-shm` files next to it. For the first run, use a copy. Close `mywj chat` / `mywj serve` first: a copy made while the app runs can miss recent data still in the `-wal` file.
+
+```
+cp ~/.myworkjournal/index.db /tmp/mywj-eval-copy.db
+MYWJ_DB_PATH=/tmp/mywj-eval-copy.db npm run eval
+```
+
+It prints hit@5 (was an expected file in the top 5?), MRR (how high it ranked) and the misses. Both numbers use the same cutoff: only the first 5 search results count. An expected file at rank 6 or lower counts as a miss (hit@5 no, MRR 0). Run it before and after a change to see if search got better. The `eval/` folder is not published to npm.
+
 ### Long chats
 
 Every past turn is re-sent to the model on each new question, so long chats cost more. By default only the last 6 turns are sent (your full chat is still kept). Change it with `--history-turns <n>` on `mywj chat` / `mywj serve`, or `MYWJ_HISTORY_TURNS=<n>`. Use `all` (or `off`) to send everything. A bad value falls back to 6. `0` sends no history, so follow-up questions won't work.
