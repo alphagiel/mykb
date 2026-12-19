@@ -13,10 +13,12 @@ Each context chunk is prefixed with a number like [1], [2], etc. Cite the releva
 // Ollama's own default window is often 4096 tokens and it cuts the prompt
 // silently when it's too long. We ask for a bigger one. Override with OLLAMA_NUM_CTX.
 const DEFAULT_NUM_CTX = 8192;
+const MIN_NUM_CTX = 512; // anything lower (or not a whole number) falls back to the default
 
 function resolveNumCtx(): number {
-  const n = Number.parseInt(process.env.OLLAMA_NUM_CTX ?? '', 10);
-  return Number.isFinite(n) && n > 0 ? n : DEFAULT_NUM_CTX;
+  const raw = (process.env.OLLAMA_NUM_CTX ?? '').trim();
+  const n = raw === '' ? NaN : Number(raw);
+  return Number.isInteger(n) && n >= MIN_NUM_CTX ? n : DEFAULT_NUM_CTX;
 }
 
 export function createOllamaProvider(model: string): LLMProvider {

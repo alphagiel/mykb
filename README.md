@@ -211,7 +211,14 @@ OLLAMA_NUM_CTX=16384
 2. Fill it with 20-30 real questions. Each has `expected` (file names that should show up) and optionally `mustContain` (text the matching chunk must have).
 3. Run: `MYWJ_DB_PATH=/path/to/index.db npm run eval` (or pass another file: `npm run eval -- path/to/questions.json`).
 
-It prints hit@5 (was an expected file in the top 5?), MRR (how high it ranked) and the misses. Run it before and after a change to see if search got better. The `eval/` folder is not published to npm.
+**Careful with your real database.** The eval opens the database through the normal store. That can run migrations or backfills and creates `-wal` and `-shm` files next to it. For the first run, use a copy:
+
+```
+cp ~/.myworkjournal/index.db /tmp/mywj-eval-copy.db
+MYWJ_DB_PATH=/tmp/mywj-eval-copy.db npm run eval
+```
+
+It prints hit@5 (was an expected file in the top 5?), MRR (how high it ranked) and the misses. Both numbers use the same cutoff: only the first 5 search results count. An expected file at rank 6 or lower counts as a miss (hit@5 no, MRR 0). Run it before and after a change to see if search got better. The `eval/` folder is not published to npm.
 
 ---
 
