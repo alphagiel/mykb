@@ -18,10 +18,13 @@ import { runIngestion } from '../ingestion/engines/ingestionEngine';
 import { ParserRegistry } from '../ingestion/parsers';
 import { listNotes, createNote, deleteNote } from '../notes';
 import { PAGE_HTML } from './page';
+import { createGuard, isLoopbackHost } from './guard';
 import { MAX_SESSION_ID_LENGTH, trySaveTurn, validSessionId } from '../vectorstore/chatSessions';
 
 export interface ServeOptions {
   port: number;
+  /** Address to listen on. Default 127.0.0.1 (this Mac only). */
+  host?: string;
   dbPath: string;
   capturesDir: string;
   topK: number;
@@ -30,9 +33,13 @@ export interface ServeOptions {
 export async function startServer(opts: ServeOptions): Promise<void> {
   const embedder = createLocalEmbeddingProvider();
   const store = createSQLiteVectorStore(opts.dbPath);
+  const host = opts.host ?? '127.0.0.1';
+  const guard = createGuard(host, opts.port);
 
   const server = http.createServer(async (req, res) => {
     try {
+      const denied = guard.check(req);
+      if (denied) { sendJson(res, 403, { error: denied }); return; }
       const url = new URL(req.url ?? '/', `http://${req.headers.host}`);
 
       if (req.method === 'GET' && url.pathname === '/') {
@@ -135,9 +142,12 @@ export async function startServer(opts: ServeOptions): Promise<void> {
     }
   });
 
+  if (!isLoopbackHost(host)) {
+    console.warn(`WARNING: listening on ${host} with no password. Anyone on your network can read and change your notes.`);
+  }
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);
-    server.listen(opts.port, resolve);
+    server.listen(opts.port, host, resolve);
   });
 }
 

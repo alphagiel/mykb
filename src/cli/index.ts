@@ -722,20 +722,22 @@ program
   .command('serve')
   .description('Start a local web UI for chatting with and managing the knowledge base')
   .option('-p, --port <n>', 'Port to listen on', '3131')
+  .option('--host <addr>', 'Address to listen on (default 127.0.0.1 = this Mac only; 0.0.0.0 = whole network, no password; env MYWJ_HOST)')
   .option('-k, --top-k <n>', 'Number of source chunks to retrieve per turn', '5')
   .option('--history-turns <n>', 'Past turns sent to the model each turn (default 6; "all" or "off" = no cap; 0 = none; bad value = 6; env MYWJ_HISTORY_TURNS)')
-  .action(async (options: { port: string; topK: string; historyTurns?: string }) => {
+  .action(async (options: { port: string; host?: string; topK: string; historyTurns?: string }) => {
     if (!dbExists()) return;
     applyHistoryFlag(options.historyTurns);
     const { startServer } = await import('../server');
     const port = parseInt(options.port, 10);
+    const host = (options.host ?? process.env.MYWJ_HOST ?? '').trim() || '127.0.0.1';
     try {
-      await startServer({ port, dbPath: DB_PATH, capturesDir: CAPTURES_DIR, topK: parseInt(options.topK, 10) });
+      await startServer({ port, host, dbPath: DB_PATH, capturesDir: CAPTURES_DIR, topK: parseInt(options.topK, 10) });
     } catch (err) {
       console.error('Failed to start server:', (err as Error).message);
       return;
     }
-    console.log(`myworkjournal running at http://localhost:${port}`);
+    console.log(`myworkjournal running at http://${host.includes(':') ? `[${host}]` : host}:${port}`);
   });
 
 registerProfileCommands(program, () => (dbExists() ? createSQLiteVectorStore(DB_PATH).profile : null));
