@@ -203,6 +203,8 @@ mywj asks Ollama for an 8192-token window (Ollama's own default can be as low as
 OLLAMA_NUM_CTX=16384
 ```
 
+Use plain whole digits, 512 or more. Anything else (like `0x1000`, `1e4`, `8192abc`) falls back to 8192.
+
 ## Measuring answer quality
 
 `npm run eval` checks whether search finds the right notes. It runs search only: no AI model, no API key, no cost.
@@ -211,7 +213,7 @@ OLLAMA_NUM_CTX=16384
 2. Fill it with 20-30 real questions. Each has `expected` (file names that should show up) and optionally `mustContain` (text the matching chunk must have).
 3. Run: `MYWJ_DB_PATH=/path/to/index.db npm run eval` (or pass another file: `npm run eval -- path/to/questions.json`).
 
-**Careful with your real database.** The eval opens the database through the normal store. That can run migrations or backfills and creates `-wal` and `-shm` files next to it. For the first run, use a copy:
+**Careful with your real database.** The eval opens the database through the normal store. That can run migrations or backfills and creates `-wal` and `-shm` files next to it. For the first run, use a copy. Close `mywj chat` / `mywj serve` first: a copy made while the app runs can miss recent data still in the `-wal` file.
 
 ```
 cp ~/.myworkjournal/index.db /tmp/mywj-eval-copy.db

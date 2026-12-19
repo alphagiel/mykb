@@ -40,6 +40,18 @@ async function main(): Promise<void> {
     console.error(`${qFile} must be a non-empty JSON array of questions.`);
     process.exit(1);
   }
+  for (let i = 0; i < parsed.length; i++) {
+    const q = parsed[i];
+    const ok = typeof q === 'object' && q !== null &&
+      typeof (q as Question).question === 'string' &&
+      Array.isArray((q as Question).expected) &&
+      (q as Question).expected.length > 0 &&
+      (q as Question).expected.every(e => typeof e === 'string');
+    if (!ok) {
+      console.error(`Item ${i + 1} in ${qFile} is wrong: needs a "question" string and a non-empty "expected" list of strings.`);
+      process.exit(1);
+    }
+  }
   const questions = parsed as Question[];
 
   const embedder = createLocalEmbeddingProvider();
