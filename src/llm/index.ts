@@ -8,6 +8,7 @@
 // ─────────────────────────────────────────────────────────────────────────
 import * as readline from 'readline';
 import { LLMProvider } from '../types';
+import { isSubscriptionEnabled } from './claude-cli';
 
 export async function resolveProvider(opts: { interactive?: boolean } = {}): Promise<{ provider: LLMProvider; name: string }> {
   const interactive = opts.interactive ?? true;
@@ -18,11 +19,14 @@ export async function resolveProvider(opts: { interactive?: boolean } = {}): Pro
   const options: { label: string; key: string }[] = [
     { label: `Ollama (${ollamaModel}) — local, free`, key: 'ollama' },
   ];
-  if (anthropicKey) options.push({ label: 'Claude (Anthropic)', key: 'anthropic' });
+  const useSub = isSubscriptionEnabled();
+  if (useSub)       options.push({ label: 'Claude (your subscription via the claude command) — no API credits', key: 'claude-cli' });
+  if (anthropicKey) options.push({ label: 'Claude (Anthropic API key) — paid credits', key: 'anthropic' });
   if (openaiKey)    options.push({ label: 'OpenAI', key: 'openai' });
 
   // Non-interactive callers (e.g. the web server) can't prompt over stdin — prefer a paid API key if present.
-  let chosen = anthropicKey ? 'anthropic' : openaiKey ? 'openai' : 'ollama';
+  // Opted in to the subscription: prefer it over any paid key.
+  let chosen = useSub ? 'claude-cli' : anthropicKey ? 'anthropic' : openaiKey ? 'openai' : 'ollama';
 
   if (interactive && options.length > 1) {
     console.log('\nSelect LLM provider:');
@@ -31,13 +35,17 @@ export async function resolveProvider(opts: { interactive?: boolean } = {}): Pro
 
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
     const pick = await new Promise<string>(resolve =>
-      rl.question('Pick [1]: ', line => { rl.close(); resolve(line.trim() || '1'); })
+      rl.question('Pick (default 1): ', line => { rl.close(); resolve(line.trim() || '1'); })
     );
     const idx = parseInt(pick, 10) - 1;
     chosen = options[Math.max(0, Math.min(idx, options.length - 1))].key;
     console.log();
   }
 
+  if (chosen === 'claude-cli') {
+    const { createClaudeSubscriptionProvider } = await import('./claude-cli');
+    return { provider: createClaudeSubscriptionProvider(), name: 'Claude (your subscription)' };
+  }
   if (chosen === 'anthropic') {
     const { createAnthropicProvider } = await import('./anthropic');
     return { provider: createAnthropicProvider(anthropicKey!), name: 'Claude (claude-opus-4-6)' };
@@ -77,7 +85,7 @@ export async function resolveVisionProvider(opts: { interactive?: boolean } = {}
 
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
     const pick = await new Promise<string>(resolve =>
-      rl.question('Pick [1]: ', line => { rl.close(); resolve(line.trim() || '1'); })
+      rl.question('Pick (default 1): ', line => { rl.close(); resolve(line.trim() || '1'); })
     );
     const idx = parseInt(pick, 10) - 1;
     chosen = options[Math.max(0, Math.min(idx, options.length - 1))].key;

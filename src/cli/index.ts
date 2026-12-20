@@ -587,7 +587,7 @@ async function runInteractive(): Promise<void> {
         case 'ask': {
           const kFlag = rest.indexOf('-k');
           const topK = kFlag !== -1 && rest[kFlag + 1] ? parseInt(rest[kFlag + 1], 10) : 5;
-          const question = rest.filter((_, i) => i !== kFlag && i !== kFlag + 1).join(' ');
+          const question = rest.filter((_, i) => kFlag === -1 || (i !== kFlag && i !== kFlag + 1)).join(' ');
           if (!question) { console.error('Usage: ask <question> [-k N]'); break; }
           await handleAsk(question, topK);
           break;
