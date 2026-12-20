@@ -6,6 +6,11 @@ Point it at your tickets, notes, or exports and ask natural language questions o
 
 ## What's new
 
+**0.7.0** — 🔑 Use your Claude subscription
+- **No API key needed.** Set `MYWJ_USE_CLAUDE_SUBSCRIPTION=1` and pick "Claude (your subscription)" in the menu. It counts against your Claude plan, not API credits. See [Use your Claude subscription](#use-your-claude-subscription-opt-in).
+- **Fix: `ask` in the `mywj>` prompt.** It no longer drops the first word of your question.
+- **Clearer picker.** The prompt now says `Pick (default 1):`.
+
 **0.6.0** — 💬 Memory for your chats
 - **Saved chats.** Chats survive a restart. `mywj chat --continue` resumes the last one and `mywj sessions` lists them. The web page keeps your chat when you reload, and "New chat" starts fresh. Turn saving off with `MYWJ_SAVE_CHATS=0`.
 - **Facts about you.** `mywj remember "..."` saves a short fact the model sees on every question. See [Facts about you](#facts-about-you).
@@ -253,6 +258,16 @@ OPENAI_API_KEY=sk-...
 ```
 
 Priority order: **Anthropic → OpenAI → Ollama (default)**. Ollama is always the fallback if no API key is set.
+
+### Use your Claude subscription (opt-in)
+
+Have a Claude Pro or Team seat but no API key? Add this to `.env`:
+
+```
+MYWJ_USE_CLAUDE_SUBSCRIPTION=1
+```
+
+Answers then go through the `claude` command and your login. They count against your subscription limits, not API credits. Needs [Claude Code](https://claude.com/claude-code) installed and logged in. Your API key is never passed along, and this mode is preferred over any key when on. It's slower than a direct API call and doesn't report token counts.
 
 ---
 
